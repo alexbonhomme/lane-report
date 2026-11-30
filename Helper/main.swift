@@ -1,4 +1,7 @@
 import AppKit
+import os
+
+private let log = Logger(subsystem: "com.alexbonhomme.lane-report.helper", category: "helper")
 
 // Bare-binary menu-bar item for Lane Report.
 //
@@ -36,7 +39,7 @@ final class MenuBarHelper: NSObject {
         let dnc = DistributedNotificationCenter.default()
         dnc.addObserver(self, selector: #selector(setStatus(_:)), name: kStatus, object: nil)
         dnc.addObserver(self, selector: #selector(quitNow), name: kQuit, object: nil)
-        dnc.postNotificationName(kReady, object: nil)
+        dnc.postNotificationName(kReady, object: nil, deliverImmediately: true)
 
         // Self-destruct when the parent app is gone (orphan guard).
         parentPid = getppid()
@@ -51,8 +54,11 @@ final class MenuBarHelper: NSObject {
         if let f = item.button?.window?.frame {
             info = ["x": "\(f.minX)", "y": "\(f.minY)", "w": "\(f.width)", "h": "\(f.height)"]
         }
+        log.notice("clicked frame=\(String(describing: self.item.button?.window?.frame), privacy: .public)")
+        // deliverImmediately — queued posts can coalesce/drop while the
+        // app's runloop is in event-tracking (scroll, popover, etc.)
         DistributedNotificationCenter.default().postNotificationName(
-            kClicked, object: nil, userInfo: info)
+            kClicked, object: nil, userInfo: info, deliverImmediately: true)
     }
 
     @objc private func setStatus(_ n: Notification) {

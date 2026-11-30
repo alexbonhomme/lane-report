@@ -56,6 +56,11 @@ final class StatusBarController: NSObject {
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(helperReady),
             name: Self.kReady, object: nil)
+        // .transient doesn't always close a UIElement app's popover on
+        // Space switch — force-close so the next click re-anchors here.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(closePopover),
+            name: NSApplication.didResignActiveNotification, object: nil)
 
         updateBundledIcon(appState.overall)
         log.notice("status item created, isVisible=\(item.isVisible)")
@@ -69,7 +74,8 @@ final class StatusBarController: NSObject {
 
     /// Cancel helper mode cleanly when the app quits.
     func shutdown() {
-        DistributedNotificationCenter.default().postNotificationName(Self.kQuit, object: nil)
+        DistributedNotificationCenter.default().postNotificationName(
+            Self.kQuit, object: nil, deliverImmediately: true)
         helperProc?.terminate()
         helperProc = nil
     }
@@ -157,10 +163,16 @@ final class StatusBarController: NSObject {
     }
 
     @objc private func helperClicked(_ n: Notification) {
+        log.notice("helperClicked received, shown=\(self.popover.isShown)")
+        // A popover left "shown" on another Space (Mission Control /
+        // three-finger swipe doesn't always resign our active state)
+        // must be closed and re-anchored here, not treated as open.
+        let onThisSpace = popover.contentViewController?.view.window?.isOnActiveSpace ?? false
         if popover.isShown {
             popover.performClose(nil)
-            return
+            if onThisSpace { return }
         }
+        dismissAnchor()
         // Anchor the popover to an invisible window positioned exactly at
         // the helper item's frame (cross-process anchoring isn't possible).
         var frame = NSRect(x: NSEvent.mouseLocation.x - 12, y: NSEvent.mouseLocation.y,
@@ -173,14 +185,19 @@ final class StatusBarController: NSObject {
         }
         let anchor = NSWindow(contentRect: frame, styleMask: .borderless,
                               backing: .buffered, defer: false)
-        anchor.alphaValue = 0
+        // alphaValue = 0 would make AppKit treat the window as invisible
+        // and the popover's positioning falls back to a degenerate origin.
+        anchor.alphaValue = 0.01
+        anchor.ignoresMouseEvents = true
         anchor.level = .statusBar
         anchor.orderFront(nil)
         anchorWindow = anchor
+        log.notice("anchor frame=\(String(describing: anchor.frame), privacy: .public)")
 
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: anchor.contentView!.bounds,
                      of: anchor.contentView!, preferredEdge: .minY)
+        log.notice("popover win=\(String(describing: self.popover.contentViewController?.view.window?.frame), privacy: .public)")
     }
 
     /// The helper posts `ready` once its DNC observers are registered —
@@ -189,11 +206,21 @@ final class StatusBarController: NSObject {
         pushStatus(appState.overall)
     }
 
+    @objc private func closePopover() {
+        if popover.isShown { popover.performClose(nil) }
+        dismissAnchor()
+    }
+
+    private func dismissAnchor() {
+        anchorWindow?.orderOut(nil)
+        anchorWindow = nil
+    }
+
     private func pushStatus(_ status: RunStatus) {
         updateBundledIcon(status)
         DistributedNotificationCenter.default().postNotificationName(
             Self.kStatus, object: nil,
-            userInfo: ["status": status.rawValue])
+            userInfo: ["status": status.rawValue], deliverImmediately: true)
     }
 
     // MARK: - icon
@@ -249,8 +276,10 @@ final class StatusBarController: NSObject {
 extension StatusBarController: NSPopoverDelegate {
     nonisolated func popoverDidClose(_ notification: Notification) {
         Task { @MainActor in
-            self.anchorWindow?.orderOut(nil)
-            self.anchorWindow = nil
+            // Skip if the popover was re-shown in the meantime — the
+            // anchor would then belong to the new presentation.
+            guard !self.popover.isShown else { return }
+            self.dismissAnchor()
         }
     }
 }
