@@ -94,7 +94,6 @@ final class StatusBarController: NSObject {
     private func updateBundledIcon(_ status: RunStatus) {
         guard let button = item?.button else { return }
         button.image = Self.renderIcon(status)
-        button.image?.isTemplate = false
         button.imagePosition = .imageOnly
     }
 
@@ -256,21 +255,19 @@ final class StatusBarController: NSObject {
     // MARK: - icon
 
     /// Hand-drawn status lamp — SF Symbol palette images render blank in
-    /// the menu bar on macOS 26, so draw a colored disc + white glyph.
+    /// the menu bar on macOS 26, so draw the disc + glyph by hand. The
+    /// glyph is punched out of the disc and the image is a template, so
+    /// macOS tints it to match the menu bar theme like the other status
+    /// items; status reads through the glyph silhouette.
     private static func renderIcon(_ status: RunStatus) -> NSImage {
-        let tint: NSColor = switch status {
-        case .success: .systemGreen
-        case .failure: .systemRed
-        case .running, .queued: .systemOrange
-        case .cancelled: .systemGray
-        case .neutral: .systemGray
-        }
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size, flipped: false) { rect in
-            tint.setFill()
+            NSColor.black.setFill()
             NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
 
-            NSColor.white.setStroke()
+            // Knock the glyph out of the disc — only alpha matters on a
+            // template image, so the hole stays transparent.
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
             let glyph = NSBezierPath()
             glyph.lineWidth = 1.6
             glyph.lineCapStyle = .round
@@ -289,7 +286,8 @@ final class StatusBarController: NSObject {
             case .running: // two circular arrows — same glyph as board rows
                 if let g = Self.symbolGlyph("arrow.triangle.2.circlepath") {
                     let s = g.size
-                    g.draw(in: NSRect(x: c - s.width / 2, y: c - s.height / 2, width: s.width, height: s.height))
+                    g.draw(in: NSRect(x: c - s.width / 2, y: c - s.height / 2, width: s.width, height: s.height),
+                           from: .zero, operation: .destinationOut, fraction: 1)
                 }
             case .queued: // spinner arc
                 glyph.appendArc(withCenter: NSPoint(x: c, y: c), radius: 3.4, startAngle: 300, endAngle: 210)
@@ -301,24 +299,18 @@ final class StatusBarController: NSObject {
                 glyph.line(to: NSPoint(x: c + 3, y: c))
             }
             glyph.stroke()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
             return true
         }
-        img.isTemplate = false
+        img.isTemplate = true
         return img
     }
 
-    /// Renders an SF Symbol to a white bitmap for compositing inside the
-    /// disc — palette symbol images can't be set on the button directly
-    /// (they render blank in the menu bar on macOS 26).
+    /// SF Symbol at menu-bar size — only its alpha matters here; callers
+    /// draw it with .destinationOut to punch the glyph out of the disc.
     private static func symbolGlyph(_ name: String) -> NSImage? {
-        guard let sym = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 10.5, weight: .semibold)) else { return nil }
-        return NSImage(size: sym.size, flipped: false) { r in
-            sym.draw(in: r)
-            NSColor.white.setFill()
-            r.fill(using: .sourceIn)
-            return true
-        }
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10.5, weight: .semibold))
     }
 }
 

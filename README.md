@@ -1,15 +1,17 @@
 # Lane Report
 
 A macOS menu-bar app that aggregates CI/CD status onto one board — a
-colored lamp in the menu bar, a popover with per-pipeline detail when
+status lamp in the menu bar, a popover with per-pipeline detail when
 you click it.
 
 - **GitHub Actions** — workflow runs, expandable to per-job status
 - **Forgejo Actions** — workflow runs (self-hosted forge)
 - **Cloudflare Workers** — latest deployment + Workers Builds status
 
-Green when it ships, red the moment it doesn't. Native failure
-notifications; tokens live in the macOS Keychain.
+A check mark when it ships, an X the moment it doesn't — the lamp is
+a template image, so it follows the menu bar theme like the other
+status items. Native failure notifications; tokens live in the macOS
+Keychain.
 
 ## Requirements
 

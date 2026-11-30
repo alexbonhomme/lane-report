@@ -70,19 +70,17 @@ final class MenuBarHelper: NSObject {
     @objc private func quitNow() { NSApp.terminate(nil) }
 
     /// Same hand-drawn lamp as the app's StatusBarController.renderIcon —
-    /// duplicated because the helper is compiled standalone.
+    /// duplicated because the helper is compiled standalone. Template
+    /// image: the glyph is punched out of the disc and macOS tints the
+    /// silhouette to match the menu bar theme.
     private func render() {
-        let tint: NSColor = switch status {
-        case "success": .systemGreen
-        case "failure": .systemRed
-        case "running", "queued": .systemOrange
-        default: .systemGray
-        }
         let st = status
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-            tint.setFill()
+            NSColor.black.setFill()
             NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-            NSColor.white.setStroke()
+            // Knock the glyph out of the disc — only alpha matters on a
+            // template image, so the hole stays transparent.
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
             let glyph = NSBezierPath()
             glyph.lineWidth = 1.6
             glyph.lineCapStyle = .round
@@ -101,7 +99,8 @@ final class MenuBarHelper: NSObject {
             case "running":
                 if let g = Self.symbolGlyph("arrow.triangle.2.circlepath") {
                     let s = g.size
-                    g.draw(in: NSRect(x: c - s.width / 2, y: c - s.height / 2, width: s.width, height: s.height))
+                    g.draw(in: NSRect(x: c - s.width / 2, y: c - s.height / 2, width: s.width, height: s.height),
+                           from: .zero, operation: .destinationOut, fraction: 1)
                 }
             case "queued":
                 glyph.appendArc(withCenter: NSPoint(x: c, y: c), radius: 3.4, startAngle: 300, endAngle: 210)
@@ -113,25 +112,21 @@ final class MenuBarHelper: NSObject {
                 glyph.line(to: NSPoint(x: c + 3, y: c))
             }
             glyph.stroke()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
             return true
         }
-        img.isTemplate = false
+        img.isTemplate = true
         item.button?.image = img
         item.button?.imagePosition = .imageOnly
     }
 
-    /// Same as StatusBarController.symbolGlyph — renders an SF Symbol to
-    /// a white bitmap for compositing inside the disc. Duplicated here
-    /// because the helper is compiled standalone.
+    /// Same as StatusBarController.symbolGlyph — SF Symbol at menu-bar
+    /// size; only its alpha matters (drawn with .destinationOut to punch
+    /// the glyph out of the disc). Duplicated here because the helper is
+    /// compiled standalone.
     private static func symbolGlyph(_ name: String) -> NSImage? {
-        guard let sym = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 10.5, weight: .semibold)) else { return nil }
-        return NSImage(size: sym.size, flipped: false) { r in
-            sym.draw(in: r)
-            NSColor.white.setFill()
-            r.fill(using: .sourceIn)
-            return true
-        }
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10.5, weight: .semibold))
     }
 }
 
