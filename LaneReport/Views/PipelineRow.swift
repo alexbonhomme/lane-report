@@ -15,6 +15,27 @@ struct PipelineRow: View {
             rowHeader
             if expanded { detail }
         }
+        // Poll while expanded: a new run starting under an open row
+        // must replace the previous run's jobs, and a running one
+        // shows live step progress.
+        .task(id: expanded ? report.run?.runID : nil) {
+            guard expanded, let runID = report.run?.runID else { return }
+            while !Task.isCancelled {
+                if loadedRunID != runID {
+                    jobs = []
+                    loadedRunID = runID
+                }
+                loadingJobs = jobs.isEmpty
+                do {
+                    jobs = try await appState.jobs(for: report)
+                    jobsError = nil
+                } catch {
+                    jobsError = error.localizedDescription
+                }
+                loadingJobs = false
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
     }
 
     private var rowHeader: some View {
@@ -149,23 +170,6 @@ struct PipelineRow: View {
 
     private func toggleExpanded() {
         withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
-        guard expanded, loadedRunID != report.run?.runID else { return }
-        loadedRunID = report.run?.runID
-        loadJobs()
-    }
-
-    private func loadJobs() {
-        guard report.run?.runID != nil else { return }
-        loadingJobs = true
-        jobsError = nil
-        Task {
-            do {
-                jobs = try await appState.jobs(for: report)
-            } catch {
-                jobsError = error.localizedDescription
-            }
-            loadingJobs = false
-        }
     }
 }
 
