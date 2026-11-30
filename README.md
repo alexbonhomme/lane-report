@@ -58,10 +58,12 @@ Click the menu-bar lamp to toggle the board:
 | Cloudflare | Account ID + API token. For Workers Builds the token must be **user-owned** (My Profile → API Tokens); account-owned tokens 401 on Builds endpoints |
 
 Tick the discovered repos/scripts to watch them. Poll interval is
-configurable (default 60 s).
+configurable (default 60 s). **Open at login** drops a per-user
+LaunchAgent (`~/Library/LaunchAgents/com.alexbonhomme.lane-report.plist`)
+that runs `open -b com.alexbonhomme.lane-report`.
 
-Tokens are stored in the macOS Keychain under
-`com.alexbonhomme.lane-report.<provider>`.
+Tokens are stored owner-only in
+`~/Library/Application Support/LaneReport/secrets.json` (0600).
 
 ## How it works
 
@@ -71,9 +73,9 @@ Tokens are stored in the macOS Keychain under
   status fan-out to the icon + notifications.
 - `LaneReport/Providers/` — one `StatusProvider` per backend plus a
   shared `HTTPClient`.
-- `LaneReport/Services/` — config persistence (`ConfigStore`), keychain
-  access (`KeychainStore`), credential discovery (`CredentialSources`),
-  notifications.
+- `LaneReport/Services/` — config persistence (`ConfigStore`), secrets
+  (`SecretsStore`), credential discovery (`CredentialSources`),
+  notifications, login item (`LaunchAgent`).
 - `LaneReport/Views/` — `BoardView`, `ProviderSection`, `PipelineRow`,
   `SettingsView`.
 - `Helper/main.swift` + `scripts/build_helper.sh` — a ~120-line

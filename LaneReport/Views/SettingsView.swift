@@ -2,6 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
+    /// Mirrors the LaunchAgent plist on disk — the plist's existence is
+    /// the state, so it's re-read on appear and after each apply.
+    @State private var launchAtLogin = LaunchAgent.isInstalled
 
     var body: some View {
         @Bindable var state = appState
@@ -48,6 +51,13 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("Failure notifications", isOn: $state.config.notificationsEnabled)
+                Toggle("Open at login", isOn: $launchAtLogin)
+                    .onAppear { launchAtLogin = LaunchAgent.isInstalled }
+                    .onChange(of: launchAtLogin) {
+                        LaunchAgent.setInstalled(launchAtLogin)
+                        // Self-correct if the write failed.
+                        launchAtLogin = LaunchAgent.isInstalled
+                    }
             }
             if !appState.config.watched.isEmpty {
                 Section("Watched (\(appState.config.watched.count))") {
