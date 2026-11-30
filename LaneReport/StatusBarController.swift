@@ -286,7 +286,12 @@ final class StatusBarController: NSObject {
                     glyph.move(to: NSPoint(x: c + 3 * dx, y: c + 3 * dy))
                     glyph.line(to: NSPoint(x: c - 3 * dx, y: c - 3 * dy))
                 }
-            case .running, .queued: // spinner arc
+            case .running: // two circular arrows — same glyph as board rows
+                if let g = Self.symbolGlyph("arrow.triangle.2.circlepath") {
+                    let s = g.size
+                    g.draw(in: NSRect(x: c - s.width / 2, y: c - s.height / 2, width: s.width, height: s.height))
+                }
+            case .queued: // spinner arc
                 glyph.appendArc(withCenter: NSPoint(x: c, y: c), radius: 3.4, startAngle: 300, endAngle: 210)
             case .cancelled: // diagonal slash
                 glyph.move(to: NSPoint(x: c - 3, y: c - 3))
@@ -300,6 +305,20 @@ final class StatusBarController: NSObject {
         }
         img.isTemplate = false
         return img
+    }
+
+    /// Renders an SF Symbol to a white bitmap for compositing inside the
+    /// disc — palette symbol images can't be set on the button directly
+    /// (they render blank in the menu bar on macOS 26).
+    private static func symbolGlyph(_ name: String) -> NSImage? {
+        guard let sym = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10.5, weight: .semibold)) else { return nil }
+        return NSImage(size: sym.size, flipped: false) { r in
+            sym.draw(in: r)
+            NSColor.white.setFill()
+            r.fill(using: .sourceIn)
+            return true
+        }
     }
 }
 
