@@ -28,12 +28,15 @@ final class StatusBarController: NSObject {
     // helper mode
     private var helperProc: Process?
     private var anchorWindow: NSWindow?
+    private var settingsWindow: NSWindow?
 
     init(appState: AppState) {
         self.appState = appState
         super.init()
 
-        let board = BoardView().environment(appState)
+        let board = BoardView(onOpenSettings: { [weak self] in
+            self?.showSettingsWindow()
+        }).environment(appState)
         popover.contentViewController = NSHostingController(rootView: board)
         popover.behavior = .transient
         popover.delegate = self
@@ -214,6 +217,27 @@ final class StatusBarController: NSObject {
     private func dismissAnchor() {
         anchorWindow?.orderOut(nil)
         anchorWindow = nil
+    }
+
+    // MARK: - settings window
+
+    /// Owns its own settings window — the SwiftUI `Settings` scene's
+    /// `showSettingsWindow:` responder action doesn't fire reliably on
+    /// macOS 26 when invoked from hosted popover content.
+    private func showSettingsWindow() {
+        popover.performClose(nil)
+        if settingsWindow == nil {
+            let hosting = NSHostingController(
+                rootView: SettingsView().environment(appState))
+            let w = NSWindow(contentViewController: hosting)
+            w.title = "Lane Report Settings"
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            settingsWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
     private func pushStatus(_ status: RunStatus) {

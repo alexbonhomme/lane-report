@@ -3,11 +3,13 @@ import SwiftUI
 struct BoardView: View {
     @Environment(AppState.self) private var appState
 
-    /// Works from both the popover (NSHostingController) and normal scenes:
-    /// the Settings scene registers `showSettingsWindow:` on the responder chain.
+    /// Wired by StatusBarController — opens the app's own settings
+    /// window. The Settings-scene responder trick (`showSettingsWindow:`)
+    /// is unreliable on macOS 26 from hosted popover content.
+    var onOpenSettings: (() -> Void)?
+
     private func openSettings() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        onOpenSettings?()
     }
 
     var body: some View {
