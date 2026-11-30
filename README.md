@@ -49,12 +49,24 @@ configurable (default 60 s).
 
 ## Icon vanished? (macOS 26 Tahoe)
 
-Tahoe auto-hides third-party menu-bar items when the menu bar is
-crowded (or until you explicitly allow them). When the item is hidden
-the app still runs and notifications still fire — it just has no
-visible entry point.
+Tahoe keys menu-bar visibility on the item's *name*. Anonymous items
+(plain `MenuBarExtra`, unnamed `NSStatusItem`) register as `Item-N`
+and can get flagged hidden — the "Allow in the Menu Bar" toggle does
+not always re-enable them. Lane Report therefore uses a manual
+`NSStatusItem` with `autosaveName = "LaneReportStatusItem"`, which
+gets a stable named identity the visibility flag sticks to.
 
-Fix: System Settings → Control Center → Menu Bar → enable **Lane
-Report** (or free menu-bar space first). The app refuses to
-self-terminate on system hide, so a relaunch isn't needed once it
-stays running — just re-enable the item.
+When hidden, the app still runs and notifications still fire — it
+refuses to self-terminate on system hide.
+
+If it ever gets flagged hidden again:
+
+```sh
+defaults write com.alexbonhomme.lane-report \
+  "NSStatusItem VisibleCC LaneReportStatusItem" -int 1
+killall ControlCenter cfprefsd   # flush the pref cache, else it reverts
+# then relaunch the app
+```
+
+(the `killall` is essential — without it cfprefsd overwrites the
+write with the system-cached `0`.)
