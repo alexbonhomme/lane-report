@@ -53,6 +53,9 @@ final class StatusBarController: NSObject {
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(helperClicked(_:)),
             name: Self.kClicked, object: nil)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(helperReady),
+            name: Self.kReady, object: nil)
 
         updateBundledIcon(appState.overall)
         log.notice("status item created, isVisible=\(item.isVisible)")
@@ -178,6 +181,12 @@ final class StatusBarController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: anchor.contentView!.bounds,
                      of: anchor.contentView!, preferredEdge: .minY)
+    }
+
+    /// The helper posts `ready` once its DNC observers are registered —
+    /// resend status so the icon doesn't sit neutral until the next poll.
+    @objc private func helperReady() {
+        pushStatus(appState.overall)
     }
 
     private func pushStatus(_ status: RunStatus) {

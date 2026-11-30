@@ -112,5 +112,8 @@ final class MenuBarHelper: NSObject {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-_ = MenuBarHelper()
+// Global binding — the helper must outlive app.run() since the button's
+// target is a weak reference.
+let helper = MenuBarHelper()
+_ = helper
 app.run()
