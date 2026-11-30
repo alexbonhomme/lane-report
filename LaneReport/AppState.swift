@@ -25,10 +25,10 @@ final class AppState {
         // unreliable for this (content is lazy, label tasks don't fire).
         NotificationService.requestAuthorization()
         startPolling()
-        // Keychain ACL prompts can block for minutes — migrate enabled
-        // flags off the init path.
+        // Auto-enable providers that have a stored token — file reads
+        // are cheap but keep it off init anyway (harmless async hop).
         Task.detached { [weak self] in
-            let kinds = ConfigStore.keychainEnabledProviders()
+            let kinds = ConfigStore.secretsEnabledProviders()
             await MainActor.run {
                 guard let self else { return }
                 for kind in kinds {
@@ -127,41 +127,39 @@ final class AppState {
 
     // MARK: - Providers & credentials
 
-    /// Resolves and caches provider credentials. Keychain reads and
-    /// credential subprocesses (`gh`, `git credential`) can block —
-    /// possibly for minutes behind an ACL prompt — so never call on the
-    /// main actor.
+    /// Resolves and caches provider credentials. Credential subprocesses
+    /// (`gh`, `git credential`) can block, so never call on the main actor.
     final class TokenResolver: @unchecked Sendable {
-        private var cache: [KeychainStore.Account: String] = [:]
+        private var cache: [SecretsStore.Account: String] = [:]
         private let lock = NSLock()
 
-        func token(_ account: KeychainStore.Account,
+        func token(_ account: SecretsStore.Account,
                    source: @Sendable () -> String?) -> String? {
             lock.lock()
             if let c = cache[account] { lock.unlock(); return c }
             lock.unlock()
-            if let saved = KeychainStore.read(account), !saved.isEmpty {
+            if let saved = SecretsStore.read(account), !saved.isEmpty {
                 lock.lock(); cache[account] = saved; lock.unlock()
                 return saved
             }
             guard let found = source(), !found.isEmpty else { return nil }
-            KeychainStore.save(account, found)
+            SecretsStore.save(account, found)
             lock.lock(); cache[account] = found; lock.unlock()
             return found
         }
 
-        func save(_ account: KeychainStore.Account, _ value: String) {
+        func save(_ account: SecretsStore.Account, _ value: String) {
             lock.lock()
             cache[account] = value.isEmpty ? nil : value
             lock.unlock()
-            if value.isEmpty { KeychainStore.delete(account) }
-            else { KeychainStore.save(account, value) }
+            if value.isEmpty { SecretsStore.delete(account) }
+            else { SecretsStore.save(account, value) }
         }
 
-        func has(_ account: KeychainStore.Account) -> Bool {
+        func has(_ account: SecretsStore.Account) -> Bool {
             lock.lock(); defer { lock.unlock() }
             if let c = cache[account] { return !c.isEmpty }
-            if let t = KeychainStore.read(account) { return !t.isEmpty }
+            if let t = SecretsStore.read(account) { return !t.isEmpty }
             return false
         }
     }
@@ -185,7 +183,7 @@ final class AppState {
                 out.append(ForgejoProvider(base: cfg.forgejo.baseURL, token: t))
             }
             if cfg.cloudflare.enabled, !cfg.cloudflare.accountID.isEmpty,
-               let t = KeychainStore.read(.cloudflare), !t.isEmpty {
+               let t = SecretsStore.read(.cloudflare), !t.isEmpty {
                 out.append(CloudflareProvider(accountID: cfg.cloudflare.accountID, token: t))
             }
             return out
@@ -196,11 +194,11 @@ final class AppState {
         URL(string: config.forgejo.baseURL)?.host() ?? config.forgejo.baseURL
     }
 
-    func saveToken(_ account: KeychainStore.Account, _ value: String) {
+    func saveToken(_ account: SecretsStore.Account, _ value: String) {
         tokens.save(account, value)
     }
 
-    func hasToken(_ account: KeychainStore.Account) -> Bool {
+    func hasToken(_ account: SecretsStore.Account) -> Bool {
         tokens.has(account)
     }
 
@@ -233,7 +231,7 @@ final class AppState {
                 }
                 return ForgejoProvider(base: cfg.forgejo.baseURL, token: t)
             case .cloudflare:
-                guard let t = KeychainStore.read(.cloudflare),
+                guard let t = SecretsStore.read(.cloudflare),
                       !cfg.cloudflare.accountID.isEmpty else {
                     throw APIError.notAuthenticated
                 }

@@ -17,14 +17,12 @@ enum ConfigStore {
         return config
     }
 
-    /// Providers that have a token in keychain — used to auto-enable them.
-    /// SecItemCopyMatching can block indefinitely on a keychain ACL
-    /// prompt, so call this off the main/init path.
-    static func keychainEnabledProviders() -> Set<ProviderKind> {
+    /// Providers that have a stored token — used to auto-enable them.
+    static func secretsEnabledProviders() -> Set<ProviderKind> {
         var kinds: Set<ProviderKind> = []
-        if KeychainStore.read(.github) != nil { kinds.insert(.github) }
-        if KeychainStore.read(.forgejo) != nil { kinds.insert(.forgejo) }
-        if KeychainStore.read(.cloudflare) != nil { kinds.insert(.cloudflare) }
+        if SecretsStore.read(.github) != nil { kinds.insert(.github) }
+        if SecretsStore.read(.forgejo) != nil { kinds.insert(.forgejo) }
+        if SecretsStore.read(.cloudflare) != nil { kinds.insert(.cloudflare) }
         return kinds
     }
 

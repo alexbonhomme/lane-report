@@ -75,7 +75,7 @@ struct SettingsView: View {
 /// Enable toggle + token field + discovery checklist for one provider.
 struct ProviderAuthSection: View {
     let kind: ProviderKind
-    let account: KeychainStore.Account
+    let account: SecretsStore.Account
     let importHint: String
 
     @Environment(AppState.self) private var appState
@@ -101,7 +101,7 @@ struct ProviderAuthSection: View {
             }
         }
         if appState.hasToken(account) {
-            Label("Token stored in Keychain", systemImage: "key.fill")
+            Label("Token stored (0600 secrets.json)", systemImage: "key.fill")
                 .font(.caption).foregroundStyle(.secondary)
         } else {
             Text(importHint).font(.caption).foregroundStyle(.secondary)
