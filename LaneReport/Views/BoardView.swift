@@ -2,7 +2,13 @@ import SwiftUI
 
 struct BoardView: View {
     @Environment(AppState.self) private var appState
-    @Environment(\.openSettings) private var openSettings
+
+    /// Works from both the popover (NSHostingController) and normal scenes:
+    /// the Settings scene registers `showSettingsWindow:` on the responder chain.
+    private func openSettings() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

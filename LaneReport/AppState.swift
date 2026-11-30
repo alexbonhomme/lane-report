@@ -16,6 +16,9 @@ final class AppState {
     private var lastStatuses: [String: RunStatus] = [:]
     private var pollTask: Task<Void, Never>?
 
+    /// Wired by StatusBarController to mirror `overall` onto the NSStatusItem.
+    @ObservationIgnored var onStatusChange: ((RunStatus) -> Void)?
+
     init() {
         config = ConfigStore.load()
         // Start immediately — MenuBarExtra label/content lifecycles are
@@ -98,6 +101,7 @@ final class AppState {
         lastRefresh = Date()
         let dump = results.map { "\($0.id)=\($0.effectiveStatus.rawValue)" }.joined(separator: " ")
         log.notice("refresh: \(dump, privacy: .public)")
+        onStatusChange?(overall)
         for (kind, error) in errors {
             log.warning("\(kind.rawValue): \(error)")
         }
