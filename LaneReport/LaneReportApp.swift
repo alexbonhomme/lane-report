@@ -10,7 +10,9 @@ private let log = Logger(subsystem: "com.alexbonhomme.lane-report", category: "a
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set by the footer Quit button before calling terminate.
-    var userInitiatedQuit = false
+    /// Static — `NSApp.delegate as? AppDelegate` casts are unreliable
+    /// from popover-hosted SwiftUI content.
+    nonisolated(unsafe) static var userInitiatedQuit = false
 
     /// Owns the NSStatusItem + popover (manual — MenuBarExtra was unreliable
     /// on macOS 26: blank item, self-termination).
@@ -25,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if userInitiatedQuit {
+        if Self.userInitiatedQuit {
             statusBar?.shutdown()
             return .terminateNow
         }

@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct BoardView: View {
@@ -105,8 +106,16 @@ struct BoardView: View {
             Spacer()
 
             Button("Quit") {
-                (NSApp.delegate as? AppDelegate)?.userInitiatedQuit = true
-                NSApplication.shared.terminate(nil)
+                AppDelegate.userInitiatedQuit = true
+                NSApp.terminate(nil)
+                // Fallback if termination is vetoed anyway — tell the
+                // helper to die, then force it.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    DistributedNotificationCenter.default().postNotificationName(
+                        Notification.Name("com.alexbonhomme.lane-report.helper.quit"),
+                        object: nil, deliverImmediately: true)
+                    exit(0)
+                }
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
