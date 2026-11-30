@@ -1,0 +1,48 @@
+# Lane Report
+
+macOS menu-bar app that aggregates CI/CD status on one board:
+
+- **GitHub Actions** — workflow runs
+- **Forgejo Actions** — workflow runs (self-hosted forge, e.g. `git.abc-lab.dev`)
+- **Cloudflare Workers** — latest deployment per script + Workers Builds status
+
+Green when it ships, red the moment it doesn't. Native failure
+notifications; tokens live in the macOS Keychain.
+
+## Requirements
+
+- macOS 14+
+- Xcode + [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+
+## Build & run
+
+```bash
+xcodegen
+open LaneReport.xcodeproj          # or:
+xcodebuild -scheme LaneReport build
+```
+
+The generated `Lane Report.app` lands in
+`~/Library/Developer/Xcode/DerivedData/LaneReport-*/Build/Products/Debug/`.
+Launch it — a status icon appears in the menu bar.
+
+## Tests
+
+```bash
+xcodebuild -scheme LaneReport test
+```
+
+## Configuration
+
+Click the menu-bar icon → gear button (or `⌘,`):
+
+- **GitHub**: tries `gh auth token` first; otherwise paste a PAT
+  (`repo` scope).
+- **Forgejo**: base URL + token. Tries `git credential fill` for the
+  configured host first (reuses your osxkeychain git credentials).
+- **Cloudflare**: account ID + API token. For Workers Builds status the
+  token must be *user-owned* (My Profile → API Tokens); account-owned
+  tokens work for deployments but Builds calls return 401.
+
+Tick discovered repos/scripts to watch them. Poll interval is
+configurable (default 60 s).

@@ -1,0 +1,44 @@
+name: LaneReport
+options:
+  bundleIdPrefix: com.alexbonhomme
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  SWIFT_VERSION: "6.0"
+  SWIFT_STRICT_CONCURRENCY: complete
+  MARKETING_VERSION: "0.1.0"
+  CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  LaneReport:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: LaneReport
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.alexbonhomme.lane-report
+      PRODUCT_NAME: Lane Report
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_LSUIElement: YES
+      INFOPLIST_KEY_NSHumanReadableCopyright: ""
+      CODE_SIGN_STYLE: Automatic
+      CODE_SIGN_IDENTITY: "-"
+      ENABLE_HARDENED_RUNTIME: NO
+    scheme:
+      testTargets: [LaneReportTests]
+  LaneReportTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LaneReportTests
+      # Models + Providers are dependency-free (Foundation only) —
+      # compiled straight into the test bundle, no host app needed.
+      - path: LaneReport/Models
+      - path: LaneReport/Providers
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.alexbonhomme.lane-report.tests
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGN_IDENTITY: "-"

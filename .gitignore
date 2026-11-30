@@ -1,0 +1,13 @@
+# Xcode project is generated — regenerate with `xcodegen`
+*.xcodeproj
+xcuserdata/
+DerivedData/
+.build/
+
+# macOS
+.DS_Store
+
+# Secrets — never commit
+.env
+.env.*
+*.pem
