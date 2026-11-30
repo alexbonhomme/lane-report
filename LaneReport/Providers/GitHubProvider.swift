@@ -12,14 +12,38 @@ struct GitHubProvider: StatusProvider {
         struct Run: Decodable {
             let id: Int
             let name: String?
+            let display_title: String?
             let head_branch: String?
             let head_sha: String?
             let status: String?
             let conclusion: String?
             let html_url: String?
             let run_number: Int?
+            let event: String?
+            let actor: Actor?
             let run_started_at: Date?
             let updated_at: Date?
+
+            struct Actor: Decodable { let login: String? }
+        }
+    }
+
+    struct JobsResponse: Decodable {
+        let jobs: [Job]
+
+        struct Job: Decodable {
+            let id: Int
+            let name: String
+            let status: String?
+            let conclusion: String?
+            let started_at: Date?
+            let completed_at: Date?
+            let html_url: String?
+
+            var duration: TimeInterval? {
+                guard let start = started_at, let end = completed_at else { return nil }
+                return end.timeIntervalSince(start)
+            }
         }
     }
 
@@ -58,14 +82,33 @@ struct GitHubProvider: StatusProvider {
             }
             return ItemReport(item: item, run: RunInfo(
                 status: Self.mapStatus(status: latest.status, conclusion: latest.conclusion),
+                runID: latest.id,
                 workflow: latest.name,
                 branch: latest.head_branch,
                 commitSHA: latest.head_sha.map { String($0.prefix(7)) },
                 url: latest.html_url.flatMap(URL.init),
                 runNumber: latest.run_number,
-                updatedAt: latest.updated_at ?? latest.run_started_at))
+                updatedAt: latest.updated_at ?? latest.run_started_at,
+                durationSeconds: latest.run_started_at
+                    .flatMap { s in latest.updated_at.map { $0.timeIntervalSince(s) } },
+                event: latest.event,
+                actor: latest.actor?.login,
+                title: latest.display_title))
         } catch {
             return ItemReport(item: item, error: error.localizedDescription)
+        }
+    }
+
+    func jobs(for item: WatchedItem, runID: Int) async throws -> [JobInfo] {
+        let url = try APIClientDefaults.url(
+            base, "/repos/\(item.id)/actions/runs/\(runID)/jobs",
+            query: ["per_page": "50"])
+        let res: JobsResponse = try await client.get(url, headers: headers)
+        return res.jobs.map { job in
+            JobInfo(id: job.id, name: job.name,
+                    status: Self.mapStatus(status: job.status, conclusion: job.conclusion),
+                    url: job.html_url.flatMap(URL.init),
+                    durationSeconds: job.duration)
         }
     }
 

@@ -40,14 +40,44 @@ struct WatchedItem: Codable, Identifiable, Hashable {
 /// Latest state fetched for one watched item.
 struct RunInfo {
     var status: RunStatus
+    /// Provider run id — needed to fetch jobs (GitHub).
+    var runID: Int?
     var workflow: String?
     var branch: String?
     var commitSHA: String?
     var url: URL?
     var runNumber: Int?
     var updatedAt: Date?
+    var durationSeconds: TimeInterval?
+    var event: String?
+    var actor: String?
+    /// Commit message / display title.
+    var title: String?
     /// Secondary line, e.g. CF deployment version or build outcome detail.
     var detail: String?
+}
+
+/// One job/stage of a run (GitHub only — Forgejo exposes no jobs API).
+struct JobInfo: Identifiable {
+    let id: Int
+    let name: String
+    let status: RunStatus
+    var url: URL?
+    var durationSeconds: TimeInterval?
+}
+
+extension TimeInterval {
+    /// "45s", "2m 5s", "1h 3m" — for run/job durations.
+    var shortFormatted: String {
+        let total = Int(self.rounded())
+        if total < 60 { return "\(total)s" }
+        if total < 3600 {
+            let m = total / 60, s = total % 60
+            return s > 0 ? "\(m)m \(s)s" : "\(m)m"
+        }
+        let h = total / 3600, m = (total % 3600) / 60
+        return m > 0 ? "\(h)h \(m)m" : "\(h)h"
+    }
 }
 
 struct ItemReport: Identifiable {

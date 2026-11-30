@@ -97,7 +97,7 @@ final class AppState {
         providerErrors = errors
         lastRefresh = Date()
         let dump = results.map { "\($0.id)=\($0.effectiveStatus.rawValue)" }.joined(separator: " ")
-        log.notice("refresh: \(dump)")
+        log.notice("refresh: \(dump, privacy: .public)")
         for (kind, error) in errors {
             log.warning("\(kind.rawValue): \(error)")
         }
@@ -156,6 +156,16 @@ final class AppState {
     func hasToken(_ account: KeychainStore.Account) -> Bool {
         if let t = KeychainStore.read(account) { return !t.isEmpty }
         return false
+    }
+
+    /// Jobs/stages for the run shown by `report` — empty when the provider
+    /// has no jobs API or the report carries no run id.
+    func jobs(for report: ItemReport) async throws -> [JobInfo] {
+        guard let runID = report.run?.runID else { return [] }
+        for provider in makeProviders() where provider.kind == report.item.provider {
+            return try await provider.jobs(for: report.item, runID: runID)
+        }
+        return []
     }
 
     func discover(_ kind: ProviderKind) async throws -> [DiscoverableItem] {

@@ -74,6 +74,30 @@ final class FixtureDecodingTests: XCTestCase {
         XCTAssertEqual(run.sha, "aaaabbbb")
     }
 
+    func testGitHubJobsDecode() throws {
+        let json = """
+        {"total_count": 2, "jobs": [
+          {"id": 100, "name": "test",
+           "status": "completed", "conclusion": "success",
+           "started_at": "2026-11-30T10:00:00Z",
+           "completed_at": "2026-11-30T10:02:30Z",
+           "html_url": "https://github.com/x/y/actions/runs/1/job/100"},
+          {"id": 101, "name": "deploy",
+           "status": "in_progress", "conclusion": null,
+           "started_at": "2026-11-30T10:03:00Z",
+           "completed_at": null,
+           "html_url": "https://github.com/x/y/actions/runs/1/job/101"}
+        ]}
+        """
+        let res = try APIClientDefaults.decoder.decode(
+            GitHubProvider.JobsResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(res.jobs.count, 2)
+        let first = try XCTUnwrap(res.jobs.first)
+        XCTAssertEqual(first.name, "test")
+        XCTAssertEqual(try XCTUnwrap(first.duration), 150, accuracy: 0.5)
+        XCTAssertNil(res.jobs[1].duration)
+    }
+
     func testCloudflareScriptsDecode() throws {
         let json = """
         {"success": true, "errors": [],

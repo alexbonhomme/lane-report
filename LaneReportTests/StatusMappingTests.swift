@@ -46,4 +46,12 @@ final class StatusMappingTests: XCTestCase {
         XCTAssertEqual(ItemReport(item: item, run: RunInfo(status: .success)).effectiveStatus, .success)
         XCTAssertEqual(ItemReport(item: item).effectiveStatus, .neutral)
     }
+
+    func testDurationFormatting() {
+        XCTAssertEqual(TimeInterval(31).shortFormatted, "31s")
+        XCTAssertEqual(TimeInterval(60).shortFormatted, "1m")
+        XCTAssertEqual(TimeInterval(150).shortFormatted, "2m 30s")
+        XCTAssertEqual(TimeInterval(3600).shortFormatted, "1h")
+        XCTAssertEqual(TimeInterval(3720).shortFormatted, "1h 2m")
+    }
 }

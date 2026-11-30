@@ -49,6 +49,12 @@ struct ForgejoProvider: StatusProvider {
         let updated: Date?
         let created_at: Date?
         let updated_at: Date?
+        /// Nanoseconds (e.g. 31000000000 = 31 s).
+        let duration: Int?
+        let event: String?
+        let trigger_user: TriggerUser?
+
+        struct TriggerUser: Decodable { let login: String? }
 
         var branch: String? { prettyref ?? head_branch }
         var sha: String? { head_sha ?? commit_sha }
@@ -92,13 +98,17 @@ struct ForgejoProvider: StatusProvider {
             }
             return ItemReport(item: item, run: RunInfo(
                 status: Self.mapStatus(status: latest.status, conclusion: latest.conclusion),
+                runID: latest.id,
                 workflow: latest.workflow,
                 branch: latest.branch,
                 commitSHA: latest.sha.map { String($0.prefix(7)) },
                 url: latest.html_url.flatMap(URL.init),
                 runNumber: latest.number,
                 updatedAt: latest.stamp,
-                detail: latest.label.map { String($0.prefix(60)) }))
+                durationSeconds: latest.duration.map { Double($0) / 1_000_000_000 },
+                event: latest.event,
+                actor: latest.trigger_user?.login,
+                title: latest.label.map { String($0.prefix(80)) }))
         } catch {
             return ItemReport(item: item, error: error.localizedDescription)
         }
