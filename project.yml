@@ -28,6 +28,9 @@ targets:
       CODE_SIGN_STYLE: Automatic
       CODE_SIGN_IDENTITY: "-"
       ENABLE_HARDENED_RUNTIME: NO
+    postBuildScripts:
+      - path: scripts/build_helper.sh
+        name: Build unbundled menu-bar helper
     scheme:
       testTargets: [LaneReportTests]
   LaneReportTests:

@@ -11,14 +11,21 @@ enum ConfigStore {
 
     static func load() -> AppConfig {
         guard let data = try? Data(contentsOf: fileURL),
-              var config = try? JSONDecoder().decode(AppConfig.self, from: data) else {
+              let config = try? JSONDecoder().decode(AppConfig.self, from: data) else {
             return AppConfig()
         }
-        // Migrate: mark providers enabled if a token already exists in keychain.
-        if KeychainStore.read(.github) != nil { config.github.enabled = true }
-        if KeychainStore.read(.forgejo) != nil { config.forgejo.enabled = true }
-        if KeychainStore.read(.cloudflare) != nil { config.cloudflare.enabled = true }
         return config
+    }
+
+    /// Providers that have a token in keychain — used to auto-enable them.
+    /// SecItemCopyMatching can block indefinitely on a keychain ACL
+    /// prompt, so call this off the main/init path.
+    static func keychainEnabledProviders() -> Set<ProviderKind> {
+        var kinds: Set<ProviderKind> = []
+        if KeychainStore.read(.github) != nil { kinds.insert(.github) }
+        if KeychainStore.read(.forgejo) != nil { kinds.insert(.forgejo) }
+        if KeychainStore.read(.cloudflare) != nil { kinds.insert(.cloudflare) }
+        return kinds
     }
 
     static func save(_ config: AppConfig) {

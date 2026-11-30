@@ -14,6 +14,12 @@ enum NotificationService {
     private static var authorized: Bool?
 
     static func requestAuthorization() {
+        // UNUserNotificationCenter throws when there's no app bundle
+        // (bare-binary launches used to dodge menu-bar gating on Tahoe).
+        guard Bundle.main.bundleIdentifier != nil else {
+            authorized = false
+            return
+        }
         UNUserNotificationCenter.current()
             .requestAuthorization(options: [.alert, .sound]) { granted, error in
                 Task { @MainActor in

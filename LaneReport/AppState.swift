@@ -25,6 +25,21 @@ final class AppState {
         // unreliable for this (content is lazy, label tasks don't fire).
         NotificationService.requestAuthorization()
         startPolling()
+        // Keychain ACL prompts can block for minutes — migrate enabled
+        // flags off the init path.
+        Task.detached { [weak self] in
+            let kinds = ConfigStore.keychainEnabledProviders()
+            await MainActor.run {
+                guard let self else { return }
+                for kind in kinds {
+                    switch kind {
+                    case .github: self.config.github.enabled = true
+                    case .forgejo: self.config.forgejo.enabled = true
+                    case .cloudflare: self.config.cloudflare.enabled = true
+                    }
+                }
+            }
+        }
     }
 
     /// Worst status across all reports — drives the menu-bar icon.
@@ -61,7 +76,7 @@ final class AppState {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        let providers = makeProviders()
+        let providers = await makeProviders()
         let watched = config.watched
         var results: [ItemReport] = []
         var errors: [ProviderKind: String] = [:]
@@ -112,37 +127,69 @@ final class AppState {
 
     // MARK: - Providers & credentials
 
-    func makeProviders() -> [any StatusProvider] {
-        var out: [any StatusProvider] = []
-        if config.github.enabled, let t = githubToken() {
-            out.append(GitHubProvider(token: t))
+    /// Resolves and caches provider credentials. Keychain reads and
+    /// credential subprocesses (`gh`, `git credential`) can block —
+    /// possibly for minutes behind an ACL prompt — so never call on the
+    /// main actor.
+    final class TokenResolver: @unchecked Sendable {
+        private var cache: [KeychainStore.Account: String] = [:]
+        private let lock = NSLock()
+
+        func token(_ account: KeychainStore.Account,
+                   source: @Sendable () -> String?) -> String? {
+            lock.lock()
+            if let c = cache[account] { lock.unlock(); return c }
+            lock.unlock()
+            if let saved = KeychainStore.read(account), !saved.isEmpty {
+                lock.lock(); cache[account] = saved; lock.unlock()
+                return saved
+            }
+            guard let found = source(), !found.isEmpty else { return nil }
+            KeychainStore.save(account, found)
+            lock.lock(); cache[account] = found; lock.unlock()
+            return found
         }
-        if config.forgejo.enabled, let t = forgejoToken() {
-            out.append(ForgejoProvider(base: config.forgejo.baseURL, token: t))
+
+        func save(_ account: KeychainStore.Account, _ value: String) {
+            lock.lock()
+            cache[account] = value.isEmpty ? nil : value
+            lock.unlock()
+            if value.isEmpty { KeychainStore.delete(account) }
+            else { KeychainStore.save(account, value) }
         }
-        if config.cloudflare.enabled, !config.cloudflare.accountID.isEmpty,
-           let t = KeychainStore.read(.cloudflare), !t.isEmpty {
-            out.append(CloudflareProvider(accountID: config.cloudflare.accountID, token: t))
+
+        func has(_ account: KeychainStore.Account) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            if let c = cache[account] { return !c.isEmpty }
+            if let t = KeychainStore.read(account) { return !t.isEmpty }
+            return false
         }
-        return out
     }
 
-    /// Token for `account`: Keychain first, then `source` (which caches
-    /// the result into the Keychain on success).
-    private func token(_ account: KeychainStore.Account,
-                       source: () -> String?) -> String? {
-        if let saved = KeychainStore.read(account), !saved.isEmpty { return saved }
-        guard let found = source(), !found.isEmpty else { return nil }
-        KeychainStore.save(account, found)
-        return found
-    }
+    let tokens = TokenResolver()
 
-    func githubToken() -> String? {
-        token(.github) { CredentialSources.gitHubToken() }
-    }
-
-    func forgejoToken() -> String? {
-        token(.forgejo) { CredentialSources.forgejoToken(host: forgejoHost) }
+    func makeProviders() async -> [any StatusProvider] {
+        let cfg = config
+        let resolver = tokens
+        return await Task.detached {
+            var out: [any StatusProvider] = []
+            if cfg.github.enabled,
+               let t = resolver.token(.github, source: { CredentialSources.gitHubToken() }) {
+                out.append(GitHubProvider(token: t))
+            }
+            if cfg.forgejo.enabled,
+               let t = resolver.token(.forgejo, source: {
+                   let host = URL(string: cfg.forgejo.baseURL)?.host() ?? cfg.forgejo.baseURL
+                   return CredentialSources.forgejoToken(host: host)
+               }) {
+                out.append(ForgejoProvider(base: cfg.forgejo.baseURL, token: t))
+            }
+            if cfg.cloudflare.enabled, !cfg.cloudflare.accountID.isEmpty,
+               let t = KeychainStore.read(.cloudflare), !t.isEmpty {
+                out.append(CloudflareProvider(accountID: cfg.cloudflare.accountID, token: t))
+            }
+            return out
+        }.value
     }
 
     var forgejoHost: String {
@@ -150,44 +197,49 @@ final class AppState {
     }
 
     func saveToken(_ account: KeychainStore.Account, _ value: String) {
-        if value.isEmpty {
-            KeychainStore.delete(account)
-        } else {
-            KeychainStore.save(account, value)
-        }
+        tokens.save(account, value)
     }
 
     func hasToken(_ account: KeychainStore.Account) -> Bool {
-        if let t = KeychainStore.read(account) { return !t.isEmpty }
-        return false
+        tokens.has(account)
     }
 
     /// Jobs/stages for the run shown by `report` — empty when the provider
     /// has no jobs API or the report carries no run id.
     func jobs(for report: ItemReport) async throws -> [JobInfo] {
         guard let runID = report.run?.runID else { return [] }
-        for provider in makeProviders() where provider.kind == report.item.provider {
+        for provider in await makeProviders() where provider.kind == report.item.provider {
             return try await provider.jobs(for: report.item, runID: runID)
         }
         return []
     }
 
     func discover(_ kind: ProviderKind) async throws -> [DiscoverableItem] {
-        let provider: any StatusProvider
-        switch kind {
-        case .github:
-            guard let t = githubToken() else { throw APIError.notAuthenticated }
-            provider = GitHubProvider(token: t)
-        case .forgejo:
-            guard let t = forgejoToken() else { throw APIError.notAuthenticated }
-            provider = ForgejoProvider(base: config.forgejo.baseURL, token: t)
-        case .cloudflare:
-            guard let t = KeychainStore.read(.cloudflare),
-                  !config.cloudflare.accountID.isEmpty else {
-                throw APIError.notAuthenticated
+        let cfg = config
+        let resolver = tokens
+        let provider: any StatusProvider = try await Task.detached {
+            switch kind {
+            case .github:
+                guard let t = resolver.token(.github, source: { CredentialSources.gitHubToken() }) else {
+                    throw APIError.notAuthenticated
+                }
+                return GitHubProvider(token: t)
+            case .forgejo:
+                guard let t = resolver.token(.forgejo, source: {
+                    let host = URL(string: cfg.forgejo.baseURL)?.host() ?? cfg.forgejo.baseURL
+                    return CredentialSources.forgejoToken(host: host)
+                }) else {
+                    throw APIError.notAuthenticated
+                }
+                return ForgejoProvider(base: cfg.forgejo.baseURL, token: t)
+            case .cloudflare:
+                guard let t = KeychainStore.read(.cloudflare),
+                      !cfg.cloudflare.accountID.isEmpty else {
+                    throw APIError.notAuthenticated
+                }
+                return CloudflareProvider(accountID: cfg.cloudflare.accountID, token: t)
             }
-            provider = CloudflareProvider(accountID: config.cloudflare.accountID, token: t)
-        }
+        }.value
         return try await provider.discover()
     }
 

@@ -25,8 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if userInitiatedQuit { return .terminateNow }
-        log.warning("system terminate request cancelled — menu bar item likely hidden by macOS (re-enable in System Settings → Menu Bar → Allow in the Menu Bar)")
+        if userInitiatedQuit {
+            statusBar?.shutdown()
+            return .terminateNow
+        }
+        log.warning("system terminate request cancelled — menu bar item likely hidden by macOS")
         return .terminateCancel
     }
 }
