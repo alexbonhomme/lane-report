@@ -37,7 +37,13 @@ final class StatusBarController: NSObject {
         let board = BoardView(onOpenSettings: { [weak self] in
             self?.showSettingsWindow()
         }).environment(appState)
-        popover.contentViewController = NSHostingController(rootView: board)
+        let hosting = NSHostingController(rootView: board)
+        // Without this the controller measures preferredContentSize
+        // once and the popover keeps that stale height forever —
+        // content growing past it (more rows, expanded detail) gets
+        // clipped with no way to reach it.
+        hosting.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = hosting
         popover.behavior = .transient
         popover.delegate = self
 
