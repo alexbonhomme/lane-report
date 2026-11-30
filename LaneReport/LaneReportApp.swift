@@ -1,7 +1,26 @@
 import SwiftUI
+import os
+
+private let log = Logger(subsystem: "com.alexbonhomme.lane-report", category: "app")
+
+/// macOS 26 hides menu-bar items it considers crowded/unwanted and then
+/// the MenuBarExtra scene lets the app terminate itself. Keep running
+/// unless the user actually hit Quit — polling + notifications are the
+/// app's whole job, visible item or not.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Set by the footer Quit button before calling terminate.
+    var userInitiatedQuit = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if userInitiatedQuit { return .terminateNow }
+        log.warning("system terminate request cancelled — menu bar item likely hidden by macOS (re-enable in System Settings → Control Center → Menu Bar)")
+        return .terminateCancel
+    }
+}
 
 @main
 struct LaneReportApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState = AppState()
 
     var body: some Scene {

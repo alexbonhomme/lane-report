@@ -46,3 +46,15 @@ Click the menu-bar icon → gear button (or `⌘,`):
 
 Tick discovered repos/scripts to watch them. Poll interval is
 configurable (default 60 s).
+
+## Icon vanished? (macOS 26 Tahoe)
+
+Tahoe auto-hides third-party menu-bar items when the menu bar is
+crowded (or until you explicitly allow them). When the item is hidden
+the app still runs and notifications still fire — it just has no
+visible entry point.
+
+Fix: System Settings → Control Center → Menu Bar → enable **Lane
+Report** (or free menu-bar space first). The app refuses to
+self-terminate on system hide, so a relaunch isn't needed once it
+stays running — just re-enable the item.

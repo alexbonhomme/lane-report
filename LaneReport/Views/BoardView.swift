@@ -96,6 +96,7 @@ struct BoardView: View {
             Spacer()
 
             Button("Quit") {
+                (NSApp.delegate as? AppDelegate)?.userInitiatedQuit = true
                 NSApplication.shared.terminate(nil)
             }
             .buttonStyle(.borderless)
