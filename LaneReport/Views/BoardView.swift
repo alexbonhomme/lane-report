@@ -75,7 +75,7 @@ struct BoardView: View {
                     }
                 }
             }
-            .frame(maxHeight: 480)
+            .frame(maxHeight: 640)
         }
     }
 
