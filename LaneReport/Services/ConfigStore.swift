@@ -2,12 +2,13 @@ import Foundation
 
 /// Persists `AppConfig` to Application Support.
 enum ConfigStore {
-    static var fileURL: URL {
+    /// Assignable so tests can redirect to a temp file.
+    nonisolated(unsafe) static var fileURL: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory,
                                            in: .userDomainMask)[0]
             .appendingPathComponent("LaneReport", isDirectory: true)
         return dir.appendingPathComponent("config.json")
-    }
+    }()
 
     static func load() -> AppConfig {
         guard let data = try? Data(contentsOf: fileURL),

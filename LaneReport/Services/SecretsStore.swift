@@ -7,10 +7,12 @@ import Foundation
 /// launch. A plain file avoids the prompts entirely while staying
 /// owner-readable only (same threat model as `.env` files).
 enum SecretsStore {
-    private static let dir = FileManager.default
-        .homeDirectoryForCurrentUser
-        .appending(path: "Library/Application Support/LaneReport", directoryHint: .isDirectory)
-    private static var fileURL: URL { dir.appending(path: "secrets.json") }
+    /// Assignable so tests can redirect to a temp file.
+    nonisolated(unsafe) static var fileURL: URL = {
+        FileManager.default
+            .homeDirectoryForCurrentUser
+            .appending(path: "Library/Application Support/LaneReport/secrets.json")
+    }()
 
     enum Account: String, CaseIterable {
         case github, forgejo, cloudflare
@@ -42,7 +44,8 @@ enum SecretsStore {
     }
 
     private static func write(_ dict: [String: String]) {
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try? enc.encode(dict).write(to: fileURL, options: .atomic)

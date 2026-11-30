@@ -38,10 +38,13 @@ targets:
     platform: macOS
     sources:
       - path: LaneReportTests
-      # Models + Providers are dependency-free (Foundation only) —
-      # compiled straight into the test bundle, no host app needed.
+      # App code is compiled straight into the test bundle — no host
+      # app needed. AppState pulls in the stores + NotificationService;
+      # its init has a skipSideEffects escape hatch for tests.
       - path: LaneReport/Models
       - path: LaneReport/Providers
+      - path: LaneReport/Services
+      - path: LaneReport/AppState.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.alexbonhomme.lane-report.tests
       GENERATE_INFOPLIST_FILE: YES

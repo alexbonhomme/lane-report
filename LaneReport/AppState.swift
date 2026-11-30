@@ -19,8 +19,11 @@ final class AppState {
     /// Wired by StatusBarController to mirror `overall` onto the NSStatusItem.
     @ObservationIgnored var onStatusChange: ((RunStatus) -> Void)?
 
-    init() {
+    /// `skipSideEffects` is for tests — no polling, no notification
+    /// authorization request, no async provider re-enable.
+    init(skipSideEffects: Bool = false) {
         config = ConfigStore.load()
+        guard !skipSideEffects else { return }
         // Start immediately — MenuBarExtra label/content lifecycles are
         // unreliable for this (content is lazy, label tasks don't fire).
         NotificationService.requestAuthorization()
@@ -45,6 +48,16 @@ final class AppState {
     /// Worst status across all reports — drives the menu-bar icon.
     var overall: RunStatus {
         reports.map(\.effectiveStatus).max(by: { $0.severity < $1.severity }) ?? .neutral
+    }
+
+    /// Failures first, then alphabetical — the board's row order.
+    static func sortReports(_ reports: [ItemReport]) -> [ItemReport] {
+        reports.sorted {
+            if $0.effectiveStatus.severity != $1.effectiveStatus.severity {
+                return $0.effectiveStatus.severity > $1.effectiveStatus.severity
+            }
+            return $0.item.displayName < $1.item.displayName
+        }
     }
 
     var hasProviders: Bool {
@@ -106,12 +119,7 @@ final class AppState {
         }
         lastStatuses = Dictionary(uniqueKeysWithValues:
             results.map { ($0.id, $0.effectiveStatus) })
-        reports = results.sorted {
-            if $0.effectiveStatus.severity != $1.effectiveStatus.severity {
-                return $0.effectiveStatus.severity > $1.effectiveStatus.severity
-            }
-            return $0.item.displayName < $1.item.displayName
-        }
+        reports = Self.sortReports(results)
         providerErrors = errors
         lastRefresh = Date()
         let dump = results.map { "\($0.id)=\($0.effectiveStatus.rawValue)" }.joined(separator: " ")

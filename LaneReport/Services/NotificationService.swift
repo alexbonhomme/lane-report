@@ -33,15 +33,26 @@ enum NotificationService {
             }
     }
 
+    /// Pure decision — which items just transitioned into failure, and
+    /// what their notification should say. Split from `post` for tests.
     /// `previous`/`current` keyed by item key ("provider:id").
+    static func pendingNotifications(
+        previous: [String: RunStatus],
+        current: [ItemReport]
+    ) -> [(title: String, body: String)] {
+        current.compactMap { report in
+            guard report.effectiveStatus == .failure,
+                  previous[report.id] != .failure else { return nil }
+            return (title: "\(report.item.displayName) failed", body: body(for: report))
+        }
+    }
+
     static func notifyFailures(
         previous: [String: RunStatus],
         current: [ItemReport]
     ) {
-        for report in current {
-            guard report.effectiveStatus == .failure,
-                  previous[report.id] != .failure else { continue }
-            post(title: "\(report.item.displayName) failed", body: body(for: report))
+        for n in pendingNotifications(previous: previous, current: current) {
+            post(title: n.title, body: n.body)
         }
     }
 
@@ -73,7 +84,7 @@ enum NotificationService {
     }
 }
 
-private extension String {
+extension String {
     /// `"..."` AppleScript string literal with escapes.
     var appleScriptQuoted: String {
         let escaped = self
