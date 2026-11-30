@@ -10,31 +10,31 @@ struct ProviderSection: View {
             ForEach(reports) { report in
                 PipelineRow(report: report)
                 if report.id != reports.last?.id {
-                    Divider().padding(.leading, 30)
+                    Divider().padding(.leading, 44)
                 }
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.caption2)
+                    .font(.callout)
                     .foregroundStyle(.orange)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
                     .lineLimit(2)
             }
         } header: {
             HStack {
                 Text(kind.displayName)
-                    .font(.caption.weight(.semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(.secondary)
                 if error != nil {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
-                        .font(.caption2)
+                        .font(.callout)
                 }
                 Spacer()
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
             .background(.bar)
         }
     }

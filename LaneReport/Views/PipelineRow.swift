@@ -18,43 +18,43 @@ struct PipelineRow: View {
     }
 
     private var rowHeader: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             StatusIcon(status: report.effectiveStatus)
-                .frame(width: 18)
+                .frame(width: 20)
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(report.item.displayName)
-                    .font(.callout.weight(.medium))
+                    .font(.body.weight(.medium))
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
             Spacer(minLength: 4)
 
-            VStack(alignment: .trailing, spacing: 1) {
+            VStack(alignment: .trailing, spacing: 2) {
                 if let run = report.run, let date = run.updatedAt {
                     Text(date, style: .relative)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if let detail = report.run?.detail ?? report.error {
                     Text(detail)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
                 }
             }
 
             Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(.tertiary)
                 .rotationEffect(.degrees(expanded ? 90 : 0))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
         .background(hovering ? Color.primary.opacity(0.05) : .clear)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
@@ -63,11 +63,11 @@ struct PipelineRow: View {
     }
 
     @ViewBuilder private var detail: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             if let run = report.run {
                 if let title = run.title {
                     Text(title)
-                        .font(.caption)
+                        .font(.callout)
                         .foregroundStyle(.primary.opacity(0.8))
                         .lineLimit(2)
                 }
@@ -86,13 +86,13 @@ struct PipelineRow: View {
 
             if loadingJobs {
                 HStack(spacing: 6) {
-                    ProgressView().controlSize(.mini)
-                    Text("Loading jobs…").font(.caption2).foregroundStyle(.secondary)
+                    ProgressView().controlSize(.small)
+                    Text("Loading jobs…").font(.callout).foregroundStyle(.secondary)
                 }
             }
             if let jobsError {
                 Label(jobsError, systemImage: "exclamationmark.triangle")
-                    .font(.caption2).foregroundStyle(.orange).lineLimit(2)
+                    .font(.callout).foregroundStyle(.orange).lineLimit(2)
             }
             ForEach(jobs) { job in
                 JobRow(job: job)
@@ -104,25 +104,26 @@ struct PipelineRow: View {
                         NSWorkspace.shared.open(url)
                     } label: {
                         Label("Open in browser", systemImage: "arrow.up.forward.square")
-                            .font(.caption)
+                            .font(.callout)
                     }
                     .buttonStyle(.borderless)
+                    .padding(.top, 2)
                 }
                 Spacer()
             }
         }
-        .padding(.leading, 38)
-        .padding(.trailing, 12)
-        .padding(.bottom, 8)
+        .padding(.leading, 44)
+        .padding(.trailing, 14)
+        .padding(.bottom, 10)
     }
 
     private func metaChip(_ text: String) -> some View {
         Text(text)
-            .font(.caption2)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
+            .font(.caption)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
             .background(Color.primary.opacity(0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 
     private var subtitle: String {
@@ -174,15 +175,15 @@ struct JobRow: View {
     var body: some View {
         HStack(spacing: 6) {
             StatusIcon(status: job.status)
-                .scaleEffect(0.8)
-                .frame(width: 14)
+                .scaleEffect(0.85)
+                .frame(width: 16)
             Text(job.name)
-                .font(.caption)
+                .font(.callout)
                 .lineLimit(1)
             Spacer()
             if let d = job.durationSeconds {
                 Text(d.shortFormatted)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
             if job.url != nil {
@@ -190,7 +191,7 @@ struct JobRow: View {
                     NSWorkspace.shared.open(job.url!)
                 } label: {
                     Image(systemName: "arrow.up.forward")
-                        .font(.caption2)
+                        .font(.caption)
                 }
                 .buttonStyle(.borderless)
             }
@@ -205,7 +206,7 @@ struct StatusIcon: View {
         Image(systemName: symbol)
             .symbolRenderingMode(.palette)
             .foregroundStyle(.white, color)
-            .font(.system(size: 14))
+            .font(.system(size: 16))
     }
 
     private var symbol: String {

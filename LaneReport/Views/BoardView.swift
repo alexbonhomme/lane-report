@@ -20,17 +20,17 @@ struct BoardView: View {
             Divider()
             footer
         }
-        .frame(width: 380)
+        .frame(width: 400)
     }
 
     private var header: some View {
         HStack {
             Text("Lane Report")
-                .font(.headline)
+                .font(.title3.weight(.semibold))
             Spacer()
             if let last = appState.lastRefresh {
                 Text(last, style: .time)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
             }
             Button {
@@ -38,12 +38,13 @@ struct BoardView: View {
             } label: {
                 Image(systemName: appState.isRefreshing
                       ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
+                    .font(.body)
             }
             .buttonStyle(.borderless)
             .disabled(appState.isRefreshing)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder private var content: some View {
@@ -56,7 +57,7 @@ struct BoardView: View {
         } else if appState.reports.isEmpty {
             VStack(spacing: 8) {
                 ProgressView()
-                Text("Fetching status…").font(.caption).foregroundStyle(.secondary)
+                Text("Fetching status…").font(.callout).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 32)
@@ -73,22 +74,21 @@ struct BoardView: View {
                     }
                 }
             }
-            .frame(maxHeight: 420)
+            .frame(maxHeight: 480)
         }
     }
 
     private func emptyState(_ title: String, hint: String) -> some View {
-        VStack(spacing: 6) {
-            Text(title).font(.callout)
-            Text(hint).font(.caption).foregroundStyle(.secondary)
+        VStack(spacing: 8) {
+            Text(title).font(.body)
+            Text(hint).font(.callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Open Settings") { openSettings() }
-                .controlSize(.small)
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-        .padding(.horizontal, 20)
+        .padding(.vertical, 32)
+        .padding(.horizontal, 24)
     }
 
     private var footer: some View {
@@ -97,6 +97,7 @@ struct BoardView: View {
                 openSettings()
             } label: {
                 Image(systemName: "gearshape")
+                    .font(.system(size: 15))
             }
             .buttonStyle(.borderless)
             .keyboardShortcut(",", modifiers: .command)
@@ -109,9 +110,9 @@ struct BoardView: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .font(.caption)
+            .font(.callout)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
     }
 }
