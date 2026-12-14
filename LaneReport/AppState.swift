@@ -56,13 +56,19 @@ final class AppState {
     /// builds; `.worst` keeps the classic any-lane-red = lamp-red.
     /// Lanes without a dated run (fetch errors) sort last but still
     /// report `.failure` when nothing has a timestamp at all.
+    /// Active runs rank as live events: a queued run's updatedAt stays
+    /// frozen at enqueue time for the whole wait, so a finished lane
+    /// that merely happened to update more recently must not mask it.
     var iconStatus: RunStatus {
         switch config.iconStatusMode {
         case .worst:
             return overall
         case .latest:
             return reports
-                .max(by: { ($0.run?.updatedAt ?? .distantPast) < ($1.run?.updatedAt ?? .distantPast) })
+                .max(by: {
+                    ($0.effectiveStatus.isActive ? 1 : 0, $0.run?.updatedAt ?? .distantPast)
+                        < ($1.effectiveStatus.isActive ? 1 : 0, $1.run?.updatedAt ?? .distantPast)
+                })
                 .map(\.effectiveStatus) ?? .neutral
         }
     }

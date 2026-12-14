@@ -63,7 +63,9 @@ Click the menu-bar lamp to toggle the board:
 
 Tick the discovered repos/scripts to watch them. Poll interval is
 configurable (default 60 s). The menu-bar lamp reflects the **latest
-build** by default — Settings → General → "Menu-bar icon" can switch
+build** by default — lanes still queued or running always outrank
+finished ones (their timestamp freezes while they wait/execute) —
+Settings → General → "Menu-bar icon" can switch
 it back to **worst status** (one red lane keeps the lamp red).
 **Open at login** drops a per-user LaunchAgent
 (`~/Library/LaunchAgents/com.alexbonhomme.lane-report.plist`) that runs

@@ -62,6 +62,34 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(s.iconStatus, .failure)
     }
 
+    /// A queued/running lane's updatedAt freezes while it waits, so a
+    /// finished lane that updated more recently must not hide it —
+    /// observed 2026-12-14: a 12-min queued run lost the lamp to a
+    /// green lane whose run finished 4 min after the enqueue.
+    func testIconStatusLatestPrefersActiveRunOverFresherCompleted() {
+        let s = makeState()
+        s.reports = [
+            report("queued", .queued, updatedAt: Date(timeIntervalSinceNow: -600)),
+            report("fresh-ok", .success, updatedAt: Date(timeIntervalSinceNow: -60)),
+        ]
+        XCTAssertEqual(s.iconStatus, .queued)
+        s.reports = [
+            report("running", .running, updatedAt: Date(timeIntervalSinceNow: -3600)),
+            report("fresh-fail", .failure, updatedAt: Date(timeIntervalSinceNow: -60)),
+        ]
+        XCTAssertEqual(s.iconStatus, .running)
+    }
+
+    func testIconStatusLatestRanksActiveRunsByUpdatedAt() {
+        let s = makeState()
+        s.reports = [
+            report("old-queued", .queued, updatedAt: Date(timeIntervalSinceNow: -600)),
+            report("new-running", .running, updatedAt: Date(timeIntervalSinceNow: -60)),
+            report("fresh-ok", .success, updatedAt: Date(timeIntervalSinceNow: -30)),
+        ]
+        XCTAssertEqual(s.iconStatus, .running)
+    }
+
     func testIconStatusWorstModeKeepsSeverityAggregation() {
         let s = makeState()
         s.config.iconStatusMode = .worst

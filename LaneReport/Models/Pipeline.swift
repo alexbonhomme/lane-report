@@ -23,6 +23,11 @@ enum RunStatus: String, Codable {
         case .success, .cancelled, .neutral: 0
         }
     }
+
+    /// In-flight work — the run is still live (waiting for or on a
+    /// runner). Providers freeze `updatedAt` for the whole wait, so an
+    /// active lane must not lose freshness ranking to finished runs.
+    var isActive: Bool { self == .running || self == .queued }
 }
 
 /// A repo or worker script the user chose to monitor.
