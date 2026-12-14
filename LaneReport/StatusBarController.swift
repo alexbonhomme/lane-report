@@ -71,7 +71,7 @@ final class StatusBarController: NSObject {
             self, selector: #selector(closePopover),
             name: NSApplication.didResignActiveNotification, object: nil)
 
-        updateBundledIcon(appState.overall)
+        updateBundledIcon(appState.iconStatus)
         log.notice("status item created, isVisible=\(item.isVisible)")
 
         // Hidden items get parked at the extreme right edge (~23 pt slot
@@ -124,7 +124,7 @@ final class StatusBarController: NSObject {
         NSStatusBar.system.removeStatusItem(item)
         self.item = nil
         spawnHelper()
-        pushStatus(appState.overall)
+        pushStatus(appState.iconStatus)
     }
 
     @objc private func togglePopover() {
@@ -211,7 +211,7 @@ final class StatusBarController: NSObject {
     /// The helper posts `ready` once its DNC observers are registered —
     /// resend status so the icon doesn't sit neutral until the next poll.
     @objc private func helperReady() {
-        pushStatus(appState.overall)
+        pushStatus(appState.iconStatus)
     }
 
     @objc private func closePopover() {

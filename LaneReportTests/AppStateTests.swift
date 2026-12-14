@@ -27,10 +27,11 @@ final class AppStateTests: XCTestCase {
         AppState(skipSideEffects: true)
     }
 
-    private func report(_ name: String, _ status: RunStatus) -> ItemReport {
+    private func report(_ name: String, _ status: RunStatus,
+                        updatedAt: Date? = nil) -> ItemReport {
         ItemReport(
             item: WatchedItem(provider: .github, id: name, displayName: name),
-            run: RunInfo(status: status))
+            run: RunInfo(status: status, updatedAt: updatedAt))
     }
 
     func testOverallWithNoReportsIsNeutral() {
@@ -45,6 +46,48 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(s.overall, .failure)
         s.reports = [report("a", .queued), report("b", .neutral)]
         XCTAssertEqual(s.overall, .queued)
+    }
+
+    func testIconStatusDefaultsToLatestBuild() {
+        let s = makeState()
+        s.reports = [
+            report("old-fail", .failure, updatedAt: Date(timeIntervalSinceNow: -3600)),
+            report("new-ok", .success, updatedAt: Date(timeIntervalSinceNow: -60)),
+        ]
+        XCTAssertEqual(s.iconStatus, .success)
+        s.reports = [
+            report("old-ok", .success, updatedAt: Date(timeIntervalSinceNow: -3600)),
+            report("new-fail", .failure, updatedAt: Date(timeIntervalSinceNow: -60)),
+        ]
+        XCTAssertEqual(s.iconStatus, .failure)
+    }
+
+    func testIconStatusWorstModeKeepsSeverityAggregation() {
+        let s = makeState()
+        s.config.iconStatusMode = .worst
+        s.reports = [
+            report("old-fail", .failure, updatedAt: Date(timeIntervalSinceNow: -3600)),
+            report("new-ok", .success, updatedAt: Date(timeIntervalSinceNow: -60)),
+        ]
+        XCTAssertEqual(s.iconStatus, .failure)
+    }
+
+    func testIconStatusLatestSurfacesErrorsWhenNoRunsAreDated() {
+        let s = makeState()
+        s.reports = [ItemReport(
+            item: WatchedItem(provider: .github, id: "x", displayName: "x"),
+            error: "boom")]
+        XCTAssertEqual(s.iconStatus, .failure)
+    }
+
+    func testIconStatusLatestPrefersDatedRunOverError() {
+        let s = makeState()
+        s.reports = [
+            report("ok", .success, updatedAt: Date(timeIntervalSinceNow: -60)),
+            ItemReport(item: WatchedItem(provider: .github, id: "x", displayName: "x"),
+                       error: "boom"),
+        ]
+        XCTAssertEqual(s.iconStatus, .success)
     }
 
     func testHasProvidersReflectsEnabledFlags() {

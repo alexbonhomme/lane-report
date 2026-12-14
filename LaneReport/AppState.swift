@@ -16,7 +16,7 @@ final class AppState {
     private var lastStatuses: [String: RunStatus] = [:]
     private var pollTask: Task<Void, Never>?
 
-    /// Wired by StatusBarController to mirror `overall` onto the NSStatusItem.
+    /// Wired by StatusBarController to mirror `iconStatus` onto the NSStatusItem.
     @ObservationIgnored var onStatusChange: ((RunStatus) -> Void)?
 
     /// `skipSideEffects` is for tests — no polling, no notification
@@ -45,9 +45,31 @@ final class AppState {
         }
     }
 
-    /// Worst status across all reports — drives the menu-bar icon.
+    /// Worst status across all reports.
     var overall: RunStatus {
         reports.map(\.effectiveStatus).max(by: { $0.severity < $1.severity }) ?? .neutral
+    }
+
+    /// What the menu-bar lamp shows, per `config.iconStatusMode` —
+    /// `.latest` picks the most recently updated run's status so a
+    /// stale red lane stops pinning the lamp once something greener
+    /// builds; `.worst` keeps the classic any-lane-red = lamp-red.
+    /// Lanes without a dated run (fetch errors) sort last but still
+    /// report `.failure` when nothing has a timestamp at all.
+    var iconStatus: RunStatus {
+        switch config.iconStatusMode {
+        case .worst:
+            return overall
+        case .latest:
+            return reports
+                .max(by: { ($0.run?.updatedAt ?? .distantPast) < ($1.run?.updatedAt ?? .distantPast) })
+                .map(\.effectiveStatus) ?? .neutral
+        }
+    }
+
+    /// Re-push the lamp without a poll — settings toggles apply instantly.
+    func updateStatusIcon() {
+        onStatusChange?(iconStatus)
     }
 
     /// Failures first, then alphabetical — the board's row order.
@@ -124,7 +146,7 @@ final class AppState {
         lastRefresh = Date()
         let dump = results.map { "\($0.id)=\($0.effectiveStatus.rawValue)" }.joined(separator: " ")
         log.notice("refresh: \(dump, privacy: .public)")
-        onStatusChange?(overall)
+        onStatusChange?(iconStatus)
         for (kind, error) in errors {
             log.warning("\(kind.rawValue): \(error)")
         }

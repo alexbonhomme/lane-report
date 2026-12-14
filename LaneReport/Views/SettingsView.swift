@@ -50,6 +50,17 @@ struct SettingsView: View {
                         appState.restartPolling()
                     }
                 }
+                LabeledContent("Menu-bar icon") {
+                    Picker("", selection: $state.config.iconStatusMode) {
+                        Text("Latest build").tag(IconStatusMode.latest)
+                        Text("Worst status").tag(IconStatusMode.worst)
+                    }
+                    .labelsHidden()
+                    .frame(width: 130)
+                    .onChange(of: appState.config.iconStatusMode) {
+                        appState.updateStatusIcon()
+                    }
+                }
                 Toggle("Failure notifications", isOn: $state.config.notificationsEnabled)
                 Toggle("Open at login", isOn: $launchAtLogin)
                     .onAppear { launchAtLogin = LaunchAgent.isInstalled }
@@ -61,7 +72,7 @@ struct SettingsView: View {
             }
             if !appState.config.watched.isEmpty {
                 Section("Watched (\(appState.config.watched.count))") {
-                    ForEach(appState.config.watched) { item in
+                    ForEach(appState.config.watched, id: \.key) { item in
                         LabeledContent {
                             Button(role: .destructive) {
                                 appState.config.watched.removeAll { $0.key == item.key }
@@ -132,7 +143,7 @@ struct ProviderAuthSection: View {
                     Text(discoverError).font(.caption).foregroundStyle(.red).lineLimit(1)
                 }
             }
-            ForEach(discovered) { item in
+            ForEach(discovered, id: \.watchedItem.key) { item in
                 Toggle(item.displayName, isOn: Binding(
                     get: { appState.isWatched(item) },
                     set: { appState.toggleWatched(item, watched: $0) }))

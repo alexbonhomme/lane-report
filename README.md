@@ -62,9 +62,12 @@ Click the menu-bar lamp to toggle the board:
 | Cloudflare | Account ID + API token. For Workers Builds the token must be **user-owned** (My Profile → API Tokens); account-owned tokens 401 on Builds endpoints |
 
 Tick the discovered repos/scripts to watch them. Poll interval is
-configurable (default 60 s). **Open at login** drops a per-user
-LaunchAgent (`~/Library/LaunchAgents/com.alexbonhomme.lane-report.plist`)
-that runs `open -b com.alexbonhomme.lane-report`.
+configurable (default 60 s). The menu-bar lamp reflects the **latest
+build** by default — Settings → General → "Menu-bar icon" can switch
+it back to **worst status** (one red lane keeps the lamp red).
+**Open at login** drops a per-user LaunchAgent
+(`~/Library/LaunchAgents/com.alexbonhomme.lane-report.plist`) that runs
+`open -b com.alexbonhomme.lane-report`.
 
 Tokens are stored owner-only in
 `~/Library/Application Support/LaneReport/secrets.json` (0600).

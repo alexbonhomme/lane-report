@@ -83,7 +83,6 @@ struct CloudflareProvider: StatusProvider {
             var run = RunInfo(status: .neutral)
             if let deployment {
                 run.url = URL(string: "https://dash.cloudflare.com/\(accountID)/workers/services/view/\(item.id)/production")
-                run.updatedAt = deployment.created_on
                 let version = deployment.versions?.first?.version_id.prefix(8) ?? deployment.id.prefix(8)
                 let pct = deployment.versions?.first.map { $0.percentage ?? 100 } ?? 100
                 run.detail = "v\(version) · \(Int(pct))% · \(deployment.source ?? "deploy")"
@@ -101,6 +100,9 @@ struct CloudflareProvider: StatusProvider {
             } else if deployment == nil {
                 run = RunInfo(status: .neutral, detail: "no deployments")
             }
+            // The build drives the status when present — its timestamp
+            // is what "latest build" ranking should see.
+            run.updatedAt = build?.created_on ?? deployment?.created_on
             return ItemReport(item: item, run: run)
         } catch {
             return ItemReport(item: item, error: error.localizedDescription)

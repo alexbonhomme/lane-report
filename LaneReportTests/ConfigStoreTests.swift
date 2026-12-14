@@ -27,6 +27,7 @@ final class ConfigStoreTests: XCTestCase {
         XCTAssertTrue(cfg.watched.isEmpty)
         XCTAssertEqual(cfg.pollInterval, 60)
         XCTAssertTrue(cfg.notificationsEnabled)
+        XCTAssertEqual(cfg.iconStatusMode, .latest)
     }
 
     func testSaveLoadRoundTrip() {
@@ -60,6 +61,31 @@ final class ConfigStoreTests: XCTestCase {
         // create it rather than silently dropping the config.
         ConfigStore.save(AppConfig())
         XCTAssertTrue(FileManager.default.fileExists(atPath: ConfigStore.fileURL.path))
+    }
+
+    func testLoadConfigPredatingIconStatusMode() throws {
+        // Files written before iconStatusMode existed lack the key —
+        // decoding must fall back to the default, not throw and wipe
+        // the rest of the config.
+        let json = """
+        {
+          "github": {"enabled": true},
+          "forgejo": {"enabled": true, "baseURL": "https://git.example.com"},
+          "cloudflare": {"enabled": false, "accountID": ""},
+          "watched": [{"provider": "github", "id": "o/r", "displayName": "o/r"}],
+          "pollInterval": 120,
+          "notificationsEnabled": false
+        }
+        """
+        try FileManager.default.createDirectory(
+            at: ConfigStore.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json.utf8).write(to: ConfigStore.fileURL)
+
+        let cfg = ConfigStore.load()
+        XCTAssertEqual(cfg.iconStatusMode, .latest)
+        XCTAssertEqual(cfg.pollInterval, 120)
+        XCTAssertFalse(cfg.notificationsEnabled)
+        XCTAssertEqual(cfg.watched.count, 1)
     }
 
     func testCorruptFileFallsBackToDefaults() throws {
