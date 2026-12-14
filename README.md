@@ -44,6 +44,10 @@ Click the menu-bar lamp to toggle the board:
 
 - Each row shows the latest run for a watched repo/worker — status
   icon, workflow, branch, commit, run number, age.
+- GitHub discovery lists one item per repo (latest run across all
+  workflows) plus one per active workflow (`repo · Release`) — watch a
+  workflow lane when e.g. release runs would otherwise hide behind
+  newer CI runs on the repo lane.
 - **Click a row** to expand last-run details. GitHub rows list every
   job of the run; Forgejo/Cloudflare show run metadata (Forgejo's REST
   API exposes no per-job endpoint).

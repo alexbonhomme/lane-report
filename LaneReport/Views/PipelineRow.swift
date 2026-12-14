@@ -151,7 +151,8 @@ struct PipelineRow: View {
         if let error = report.error { return "⚠︎ \(error)" }
         guard let run = report.run else { return "waiting…" }
         var parts: [String] = []
-        if let w = run.workflow { parts.append(w) }
+        // Workflow-scoped lanes already carry the name in displayName.
+        if let w = run.workflow, report.item.workflow == nil { parts.append(w) }
         if let b = run.branch { parts.append(b) }
         if let sha = run.commitSHA { parts.append(sha) }
         if let n = run.runNumber { parts.append("#\(n)") }

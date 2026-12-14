@@ -21,6 +21,33 @@ final class ModelUtilTests: XCTestCase {
         XCTAssertEqual(w.key, "cloudflare:worker")
     }
 
+    func testWatchedItemKeyIncludesWorkflow() {
+        let repo = WatchedItem(provider: .github, id: "o/r", displayName: "o/r")
+        let wf = WatchedItem(provider: .github, id: "o/r", workflow: "42",
+                             displayName: "o/r · Release")
+        XCTAssertEqual(repo.key, "github:o/r")
+        XCTAssertEqual(wf.key, "github:o/r:42")
+        XCTAssertNotEqual(repo.key, wf.key,
+                          "repo and workflow lanes must not collide")
+    }
+
+    func testDiscoverableItemConversionPreservesWorkflow() {
+        let d = DiscoverableItem(provider: .github, id: "o/r", workflow: "42",
+                                 displayName: "o/r · Release")
+        let w = d.watchedItem
+        XCTAssertEqual(w.workflow, "42")
+        XCTAssertEqual(w.key, "github:o/r:42")
+    }
+
+    func testGitHubRunsPathScopesToWorkflow() {
+        let repo = WatchedItem(provider: .github, id: "o/r", displayName: "o/r")
+        let wf = WatchedItem(provider: .github, id: "o/r", workflow: "42",
+                             displayName: "o/r · Release")
+        XCTAssertEqual(GitHubProvider.runsPath(for: repo), "/repos/o/r/actions/runs")
+        XCTAssertEqual(GitHubProvider.runsPath(for: wf),
+                       "/repos/o/r/actions/workflows/42/runs")
+    }
+
     func testItemReportIDMatchesItemKey() {
         let item = WatchedItem(provider: .github, id: "o/r", displayName: "x")
         XCTAssertEqual(ItemReport(item: item).id, "github:o/r")

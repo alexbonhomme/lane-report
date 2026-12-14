@@ -28,6 +28,22 @@ final class FixtureDecodingTests: XCTestCase {
         XCTAssertNotNil(run.updated_at)
     }
 
+    func testGitHubWorkflowsDecode() throws {
+        let json = """
+        {"total_count": 2, "workflows": [
+          {"id": 41, "name": "CI", "state": "active",
+           "path": ".github/workflows/ci.yml"},
+          {"id": 42, "name": "Release", "state": "active",
+           "path": ".github/workflows/release.yml"}
+        ]}
+        """
+        let res = try APIClientDefaults.decoder.decode(
+            GitHubProvider.Workflows.self, from: Data(json.utf8))
+        XCTAssertEqual(res.total_count, 2)
+        XCTAssertEqual(res.workflows.map(\.name), ["CI", "Release"])
+        XCTAssertEqual(res.workflows[1].id, 42)
+    }
+
     /// Shape verified against Forgejo 15 on git.abc-lab.dev.
     func testForgejoWrappedRunsDecode() throws {
         let json = """

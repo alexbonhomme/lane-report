@@ -32,9 +32,16 @@ struct WatchedItem: Codable, Identifiable, Hashable {
     let id: String
     /// Cloudflare script tag, needed for Workers Builds lookups.
     var tag: String?
+    /// GitHub workflow id — scopes the lane to that workflow's runs;
+    /// nil watches the repo's latest run across all workflows.
+    var workflow: String?
     var displayName: String
 
-    var key: String { "\(provider.rawValue):\(id)" }
+    var key: String {
+        var k = "\(provider.rawValue):\(id)"
+        if let workflow { k += ":\(workflow)" }
+        return k
+    }
 }
 
 /// Latest state fetched for one watched item.
@@ -99,9 +106,12 @@ struct DiscoverableItem: Identifiable, Hashable {
     let provider: ProviderKind
     let id: String
     var tag: String?
+    /// GitHub workflow id — the item watches one workflow, not the repo.
+    var workflow: String?
     var displayName: String
 
     var watchedItem: WatchedItem {
-        WatchedItem(provider: provider, id: id, tag: tag, displayName: displayName)
+        WatchedItem(provider: provider, id: id, tag: tag,
+                    workflow: workflow, displayName: displayName)
     }
 }

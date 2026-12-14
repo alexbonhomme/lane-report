@@ -49,6 +49,13 @@ struct GitHubProvider: StatusProvider {
 
     struct Workflows: Decodable {
         let total_count: Int
+        let workflows: [Workflow]
+
+        struct Workflow: Decodable {
+            let id: Int
+            let name: String?
+            let state: String?
+        }
     }
 
     struct Repo: Decodable {
@@ -71,10 +78,19 @@ struct GitHubProvider: StatusProvider {
         }
     }
 
+    /// Latest-run endpoint for a lane — scoped to one workflow when the
+    /// item carries a workflow id, otherwise the repo's runs overall.
+    static func runsPath(for item: WatchedItem) -> String {
+        if let workflow = item.workflow {
+            return "/repos/\(item.id)/actions/workflows/\(workflow)/runs"
+        }
+        return "/repos/\(item.id)/actions/runs"
+    }
+
     private func report(for item: WatchedItem) async -> ItemReport {
         do {
             let url = try APIClientDefaults.url(
-                base, "/repos/\(item.id)/actions/runs",
+                base, Self.runsPath(for: item),
                 query: ["per_page": "1"])
             let runs: WorkflowRuns = try await client.get(url, headers: headers)
             guard let latest = runs.workflow_runs.first else {
@@ -118,25 +134,34 @@ struct GitHubProvider: StatusProvider {
             query: ["affiliation": "owner,collaborator,organization_member",
                     "per_page": "100", "sort": "pushed"])
         let repos: [Repo] = try await client.get(url, headers: headers)
-        return try await withThrowingTaskGroup(of: DiscoverableItem?.self) { group in
+        return try await withThrowingTaskGroup(of: [DiscoverableItem].self) { group in
             for repo in repos {
                 group.addTask {
                     do {
                         let wurl = try APIClientDefaults.url(
                             self.base, "/repos/\(repo.full_name)/actions/workflows",
-                            query: ["per_page": "1"])
+                            query: ["per_page": "100"])
                         let wf: Workflows = try await self.client.get(wurl, headers: self.headers)
-                        guard wf.total_count > 0 else { return nil }
-                        return DiscoverableItem(provider: .github, id: repo.full_name,
-                                                displayName: repo.full_name)
-                    } catch { return nil }
+                        guard wf.total_count > 0 else { return [] }
+                        // Repo lane (latest run anywhere) plus one lane
+                        // per active workflow — release runs otherwise
+                        // hide behind newer CI runs on the repo lane.
+                        var items = [DiscoverableItem(
+                            provider: .github, id: repo.full_name,
+                            displayName: repo.full_name)]
+                        for w in wf.workflows where w.state == "active" {
+                            items.append(DiscoverableItem(
+                                provider: .github, id: repo.full_name,
+                                workflow: String(w.id),
+                                displayName: "\(repo.full_name) · \(w.name ?? String(w.id))"))
+                        }
+                        return items
+                    } catch { return [] }
                 }
             }
             var out: [DiscoverableItem] = []
-            for try await item in group {
-                if let item { out.append(item) }
-            }
-            return out.sorted { $0.id < $1.id }
+            for try await items in group { out += items }
+            return out.sorted { ($0.id, $0.displayName) < ($1.id, $1.displayName) }
         }
     }
 
