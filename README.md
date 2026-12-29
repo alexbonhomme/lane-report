@@ -5,7 +5,8 @@ status lamp in the menu bar, a popover with per-pipeline detail when
 you click it.
 
 - **GitHub Actions** — workflow runs, expandable to per-job status
-- **Forgejo Actions** — workflow runs (self-hosted forge)
+- **Forgejo Actions** — workflow runs, expandable to per-job status
+  (self-hosted forge)
 - **Cloudflare Workers** — latest deployment + Workers Builds status
 
 A check mark when it ships, an X the moment it doesn't — the lamp is
@@ -48,9 +49,9 @@ Click the menu-bar lamp to toggle the board:
   workflows) plus one per active workflow (`repo · Release`) — watch a
   workflow lane when e.g. release runs would otherwise hide behind
   newer CI runs on the repo lane.
-- **Click a row** to expand last-run details. GitHub rows list every
-  job of the run; Forgejo/Cloudflare show run metadata (Forgejo's REST
-  API exposes no per-job endpoint).
+- **Click a row** to expand last-run details. GitHub and Forgejo rows
+  list every job of the run (Forgejo via its actions/tasks list);
+  Cloudflare rows show run metadata.
 - **Gear icon / ⌘,** opens Settings; **Quit** exits.
 
 ### Configuration (Settings → Providers)

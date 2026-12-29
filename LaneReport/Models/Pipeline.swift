@@ -69,7 +69,7 @@ struct RunInfo {
     var detail: String?
 }
 
-/// One job/stage of a run (GitHub only — Forgejo exposes no jobs API).
+/// One job/stage of a run (GitHub jobs API, Forgejo task list).
 struct JobInfo: Identifiable {
     let id: Int
     let name: String

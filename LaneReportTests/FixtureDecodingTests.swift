@@ -114,6 +114,60 @@ final class FixtureDecodingTests: XCTestCase {
         XCTAssertNil(res.jobs[1].duration)
     }
 
+    /// Shape verified against Forgejo 15 on git.abc-lab.dev — one
+    /// entry per job execution; `run_number` carries the run's
+    /// index_in_repo.
+    func testForgejoTasksDecode() throws {
+        let json = """
+        {"total_count": 3, "workflow_runs": [
+          {"id": 235, "name": "firmware", "run_number": 77,
+           "status": "success", "workflow_id": "release.yml",
+           "url": "https://git.abc-lab.dev/a/b/actions/runs/77",
+           "created_at": "2026-12-29T12:48:36Z",
+           "updated_at": "2026-12-29T13:02:04Z"},
+          {"id": 232, "name": "clang-format", "run_number": 77,
+           "status": "success", "workflow_id": "release.yml",
+           "url": "https://git.abc-lab.dev/a/b/actions/runs/77",
+           "created_at": "2026-12-29T12:47:22Z",
+           "updated_at": "2026-12-29T12:47:30Z"},
+          {"id": 231, "name": "lint", "run_number": 76,
+           "status": "failure", "workflow_id": "ci.yml",
+           "url": "https://git.abc-lab.dev/a/b/actions/runs/76"}
+        ]}
+        """
+        let list = try APIClientDefaults.decoder.decode(
+            ForgejoProvider.TaskList.self, from: Data(json.utf8))
+        XCTAssertEqual(list.tasks.count, 3)
+
+        let jobs = ForgejoProvider.jobs(in: list.tasks, for: 77)
+        // Oldest task id first; run 76's job filtered out.
+        XCTAssertEqual(jobs.map(\.name), ["clang-format", "firmware"])
+        XCTAssertEqual(jobs[0].status, .success)
+        XCTAssertEqual(try XCTUnwrap(jobs[0].durationSeconds), 8, accuracy: 0.5)
+        XCTAssertEqual(try XCTUnwrap(jobs[1].durationSeconds), 808, accuracy: 0.5)
+        XCTAssertEqual(jobs[0].url?.absoluteString,
+                       "https://git.abc-lab.dev/a/b/actions/runs/77")
+    }
+
+    /// Re-running a job emits a new task under the same run number —
+    /// the latest attempt wins.
+    func testForgejoJobsKeepLatestAttempt() throws {
+        let json = """
+        {"workflow_runs": [
+          {"id": 300, "name": "test", "run_number": 5, "status": "failure"},
+          {"id": 310, "name": "test", "run_number": 5, "status": "success",
+           "created_at": "2026-12-29T13:00:00Z",
+           "updated_at": "2026-12-29T13:01:00Z"}
+        ]}
+        """
+        let list = try APIClientDefaults.decoder.decode(
+            ForgejoProvider.TaskList.self, from: Data(json.utf8))
+        let jobs = ForgejoProvider.jobs(in: list.tasks, for: 5)
+        XCTAssertEqual(jobs.map(\.id), [310])
+        XCTAssertEqual(jobs[0].status, .success)
+        XCTAssertEqual(try XCTUnwrap(jobs[0].durationSeconds), 60, accuracy: 0.5)
+    }
+
     func testCloudflareScriptsDecode() throws {
         let json = """
         {"success": true, "errors": [],

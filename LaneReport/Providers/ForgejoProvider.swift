@@ -66,6 +66,35 @@ struct ForgejoProvider: StatusProvider {
         }
     }
 
+    /// `GET /repos/{o}/{r}/actions/tasks` — one entry per job
+    /// execution, wrapped in `workflow_runs` like the runs list (with
+    /// the same bare-array fallback). `name` is the job name and
+    /// `run_number` the run's index_in_repo, not its global id.
+    struct TaskList: Decodable {
+        let tasks: [Task]
+
+        private enum CodingKeys: String, CodingKey { case workflow_runs }
+
+        init(from decoder: Decoder) throws {
+            if let c = try? decoder.container(keyedBy: CodingKeys.self),
+               let arr = try c.decodeIfPresent([Task].self, forKey: .workflow_runs) {
+                tasks = arr
+            } else {
+                tasks = try [Task](from: decoder)
+            }
+        }
+    }
+
+    struct Task: Decodable {
+        let id: Int
+        let name: String?
+        let run_number: Int?
+        let status: String?
+        let url: String?
+        let created_at: Date?
+        let updated_at: Date?
+    }
+
     struct Repo: Decodable {
         let full_name: String
         let name: String
@@ -98,7 +127,9 @@ struct ForgejoProvider: StatusProvider {
             }
             return ItemReport(item: item, run: RunInfo(
                 status: Self.mapStatus(status: latest.status, conclusion: latest.conclusion),
-                runID: latest.id,
+                // The task list joins on the run's index_in_repo, not
+                // its global id — carry it as runID for `jobs(for:)`.
+                runID: latest.number ?? latest.id,
                 workflow: latest.workflow,
                 branch: latest.branch,
                 commitSHA: latest.sha.map { String($0.prefix(7)) },
@@ -112,6 +143,56 @@ struct ForgejoProvider: StatusProvider {
         } catch {
             return ItemReport(item: item, error: error.localizedDescription)
         }
+    }
+
+    /// No `runs/{id}/jobs` endpoint exists, but the repo task list
+    /// holds every job execution — `runID` is the run's index_in_repo
+    /// (see `report`), which tasks carry as `run_number`. Entries come
+    /// back newest-first, so paging stops once numbers drop below it.
+    func jobs(for item: WatchedItem, runID: Int) async throws -> [JobInfo] {
+        var tasks: [Task] = []
+        for page in 1...3 {
+            let url = try APIClientDefaults.url(
+                base, "/api/v1/repos/\(item.id)/actions/tasks",
+                query: ["limit": "50", "page": "\(page)"])
+            let list: TaskList = try await client.get(url, headers: headers)
+            tasks += list.tasks
+            if list.tasks.count < 50
+                || list.tasks.contains(where: { ($0.run_number ?? 0) < runID }) {
+                break
+            }
+        }
+        return Self.jobs(in: tasks, for: runID)
+    }
+
+    /// Keep the run's tasks only, dedupe re-run attempts (newest task
+    /// id wins per job name) and emit oldest-first to mirror job order.
+    static func jobs(in tasks: [Task], for runNumber: Int) -> [JobInfo] {
+        var byName: [String: Task] = [:]
+        for t in tasks where t.run_number == runNumber {
+            let key = t.name ?? "#\(t.id)"
+            if let existing = byName[key], existing.id > t.id { continue }
+            byName[key] = t
+        }
+        return byName.values.sorted { $0.id < $1.id }.map { t in
+            JobInfo(id: t.id,
+                    name: t.name ?? "job \(t.id)",
+                    status: mapStatus(status: t.status, conclusion: nil),
+                    url: t.url.flatMap(URL.init),
+                    durationSeconds: taskDuration(t))
+        }
+    }
+
+    /// A task is created on dispatch and updated on completion — the
+    /// delta is the job's wall-clock once it reaches a final state.
+    private static func taskDuration(_ t: Task) -> TimeInterval? {
+        switch t.status {
+        case "success", "failure", "cancelled", "skipped": break
+        default: return nil
+        }
+        guard let start = t.created_at, let end = t.updated_at else { return nil }
+        let d = end.timeIntervalSince(start)
+        return d > 0 ? d : nil
     }
 
     func discover() async throws -> [DiscoverableItem] {
